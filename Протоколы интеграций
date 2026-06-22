@@ -1,0 +1,52 @@
+Сервис аутентификации и авторизации
+
+1. Старт регистрации
+POST /auth/register/start
+
+Content-Type: application/json
+
+{
+"phone": "79265623445"
+}
+
+
+
+2. Подтверждение кода 
+
+POST /auth/register/verify
+
+Content-Type: application/json
+
+{
+
+"phone": "79265623445",
+"code": "6543"
+
+}
+
+3. Вход в систему
+
+POST /auth/login
+
+Content-Type: application/json
+Authorization: Bearer token123
+
+{
+"phone": "79265623445",
+"password": "6543"
+}
+
+4. Получение данных профиля
+
+GET /auth/profile
+
+Content-Type: application/json
+Authorization: Bearer token123
+
+{
+"phone": "79265623445",
+"password": "6543",
+"code": "485"
+}
+
+
