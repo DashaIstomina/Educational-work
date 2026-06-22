@@ -1,0 +1,121 @@
+База данных аутентификации и авторизации
+-- Пользователи
+CREATE TABLE start_sa.users (
+  user_id SERIAL PRIMARY KEY,
+  name VARCHAR(100),
+  email VARCHAR(100) UNIQUE,
+  password_hash TEXT,
+  status VARCHAR(20), -- active, blocked, deleted
+  created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Устройства (для мультиаутентификации)
+CREATE TABLE start_sa.devices (
+  device_id SERIAL PRIMARY KEY,
+  user_id INT REFERENCES start_sa.users(user_id),
+  device_name VARCHAR(100),
+  last_active TIMESTAMP
+);
+
+-- Токены сессии
+CREATE TABLE start_sa.sessions (
+  session_id SERIAL PRIMARY KEY,
+  user_id INT REFERENCES start_sa.users(user_id),
+  device_id INT REFERENCES start_sa.devices(device_id),
+  token VARCHAR(255) UNIQUE,
+  issued_at TIMESTAMP DEFAULT NOW(),
+  expires_at TIMESTAMP
+);
+
+-- Роли
+CREATE TABLE start_sa.roles (
+  role_id SERIAL PRIMARY KEY,
+  role_name VARCHAR(50) UNIQUE
+);
+
+-- Назначение ролей пользователям
+CREATE TABLE start_sa.user_roles (
+  user_id INT REFERENCES start_sa.users(user_id),
+  role_id INT REFERENCES start_sa.roles(role_id),
+  PRIMARY KEY (user_id, role_id)
+);
+
+-- Права доступа (ресурсы и доступные роли)
+CREATE TABLE start_sa.permissions (
+  permission_id SERIAL PRIMARY KEY,
+  resource VARCHAR(100),
+  action VARCHAR(50)
+);
+
+-- Назначение прав ролям
+CREATE TABLE start_sa.role_permissions (
+  role_id INT REFERENCES start_sa.roles(role_id),
+  permission_id INT REFERENCES start_sa.permissions(permission_id),
+  PRIMARY KEY (role_id, permission_id)
+);
+
+
+
+Запросы: 
+1. Напишите SQL-запрос, который выведет список имен всех активных пользователей с указанием их email и даты регистрации (включая время).
+Результат отсортируйте по возрастанию имени пользователя
+select created_at, email, name from start_sa.users 
+where status = 'active'
+order by name asc;
+
+2. Напишите SQL-запрос, который покажет пользователей (id, имя и почту), у которых есть активные токены сессий, срок действия которых ещё не истёк (expires_at > NOW()).
+Учитывайте, что у пользователей может быть несколько активных токенов. 
+Результат отсортируйте по возрастанию id пользователя.
+
+select start_sa.users.user_id, start_sa.users.name, start_sa.users.email 
+from start_sa.users		
+left join start_sa.sessions on 	start_sa.users.user_id = start_sa.sessions.user_id
+where start_sa.sessions.expires_at > NOW()
+group by start_sa.users.user_id
+order by start_sa.users.user_id asc
+					
+3. Напишите SQL-запрос, который выведет список всех пользователей (id и имя), а также их ролей (если ролей несколько — дублируйте строки).
+Результат отсортируйте по возрастанию id пользователя и роли.
+
+SELECT start_sa.users.user_id, start_sa.users.name, start_sa.roles.role_name
+FROM start_sa.users
+JOIN start_sa.user_roles ON start_sa.users.user_id = start_sa.user_roles.user_id
+JOIN start_sa.roles ON start_sa.user_roles.role_id = start_sa.roles.role_id
+ORDER BY start_sa.users.user_id, start_sa.roles.role_name ASC;
+
+4. Напишите SQL-запрос, который покажет какие действия (resource и action) и разрешены роли admin.
+Результат отсортируйте по возрастанию resource и action.
+
+select distinct start_sa.permissions.resource, start_sa.permissions.action from start_sa.permissions
+full join start_sa.role_permissions on start_sa.permissions.permission_id = start_sa.role_permissions.permission_id
+full join start_sa.user_roles on start_sa.role_permissions.role_id = start_sa.user_roles.role_id
+full join start_sa.roles on start_sa.roles.role_id = start_sa.user_roles.role_id
+where start_sa.roles.role_name = 'admin'
+order by start_sa.permissions.resource, start_sa.permissions.action;
+
+5. Напишите SQL-запрос, который найдет всех пользователей (id, имя и почту), у которых есть доступ к ресурсу account/settings с действием edit.
+Результат отсортируйте по возрастанию id пользователя.
+
+select start_sa.users.user_id, start_sa.users.name, start_sa.users.email 
+from start_sa.users 
+join start_sa.user_roles on start_sa.users.user_id = start_sa.user_roles.user_id
+join start_sa.role_permissions on start_sa.user_roles.role_id = start_sa.role_permissions.role_id
+join start_sa.permissions on start_sa.role_permissions.permission_id = start_sa.permissions.permission_id 
+where start_sa.permissions.action = 'edit' 
+order by start_sa.users.user_id;
+
+6. Напишите SQL-запрос, который найдет пользователя (id и имя) с самым длинным сроком жизни активной сессии. 
+Дополнительно выведите токен и длительность сессии, назовите колонку session_duration.
+
+select start_sa.users.user_id, start_sa.users.name, start_sa.sessions.token, max(start_sa.sessions.expires_at - start_sa.sessions.issued_at) as session_duration
+from start_sa.users 
+join start_sa.sessions on start_sa.users.user_id = start_sa.sessions.user_id
+where start_sa.sessions.expires_at > now()
+group by start_sa.users.user_id, start_sa.users.name, start_sa.sessions.token
+order by session_duration desc
+limit 1;
+
+
+
+
+
