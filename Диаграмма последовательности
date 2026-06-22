@@ -1,0 +1,103 @@
+@startuml
+title Регистрация пользователя по номеру телефона 
+actor User
+participant "Registration UI" as UI
+participant "API Gateway" as Gateway
+participant "Registration Service" as Reg
+participant "Identity Provider (IdP)" as IdP
+participant "Verification Service" as Verify
+participant "Token Service" as Token
+database "User DB" as UserDB
+
+== Step 1: Ввод номера телефона ==
+User -> UI : Ввод номера телефона
+activate UI
+UI -> Gateway : POST /register/start {phone}
+deactivate UI
+activate Gateway
+Gateway -> Reg : Инициация регистрации
+deactivate Gateway
+
+== Step 2: Проверка уникальности ==
+activate Reg
+Reg -> IdP : Проверка существования номера
+activate IdP
+IdP -> UserDB : SELECT user WHERE phone = ?
+activate UserDB
+UserDB --> IdP : Результат поиска
+deactivate UserDB
+
+alt Телефон не найден
+    IdP --> Reg : OK (уникальный)
+    deactivate IdP
+    Reg -> Verify : Зарегестрироваться
+    activate Verify
+    Verify --> Reg : Регистрация прошла успешно
+    deactivate Verify
+else Телефон уже зарегистрирован
+    IdP --> Reg : Пользователь существует
+    deactivate IdP
+    Reg --> Gateway : Вернуть ошибку
+    Gateway --> UI : Завершить
+    deactivate Reg
+end
+
+== Step 3: Проверка кода ==
+User -> UI : Пользователь вводит код
+activate UI
+UI -> Gateway 
+deactivate UI
+activate Gateway
+Gateway -> Reg: Проверка кода
+activate Reg
+deactivate Gateway
+alt Код верный
+Reg --> Gateway : Ок
+else Код не верный
+Reg --> Gateway : Код не верный
+deactivate Reg
+end
+
+== Step 4: Создание пользователя ==
+Reg -> IdP : Создание пользователя
+activate IdP
+IdP -> UserDB : Сохранение данных пользователя
+deactivate IdP
+activate UserDB
+UserDB --> IdP : Пользователь сохранен
+deactivate UserDB
+
+== Step 4: Генерация токенов ==
+Reg -> Token : Генерация нового токена
+activate Token
+Token --> Reg : Токен сгенерирован
+deactivate Token
+alt Ответы
+ Reg --> Gateway : 201 Created + {access_token, refresh_token}
+        activate Gateway
+        Gateway --> UI : 201 Created + токены
+        deactivate Gateway
+        activate UI
+        UI -> User : Пользователь вошёл в систему (токены получены)
+        deactivate UI
+        deactivate Reg
+        
+    else Код неверный
+        Reg -> Verify : Проверить код
+        activate Verify
+        Verify --> Reg : Ошибка (неверный код)
+        deactivate Verify
+        Reg --> Gateway : 400 Bad Request (неверный код)
+        activate Gateway
+        Gateway --> UI : 400 Bad Request
+        deactivate Gateway
+        deactivate Reg
+    end
+
+== Step 4: Ответ ==
+Gateway -> Reg : Передача токена
+activate Reg
+Reg --> UI : Токен возвращен
+deactivate Reg
+UI -> User : Пользователь вошел в систему
+@enduml
