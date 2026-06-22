@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+ title: VK Pay Auth API
+ version: 1.0.0
+ description: OpenAPI для сервиса аутентификации и авторизации VK Pay
+paths:
+  /auth/sessions:
+    get:
+      summary: Получение сессий
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Сессия получена
+  /auth/profile:
+    get:
+      summary: Получить профиль
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Профиль получен
+        '401':
+          description: Токен не выдан - не авторизован
+
+  /auth/register/start:
+    post:
+      summary: Регистрация по номеру телефона
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: "+79001234567"
+      responses:
+        '200':
+          description: Код отправлен
+
+  /auth/register/verify:
+    post:
+      summary: Подтверждение SMS-кода
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                code:
+                  type: string
+      responses:
+        '200':
+          description: Пользователь создан, токены выданы
+
+  /auth/login:
+    post:
+      summary: Вход в систему
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone:
+                  type: string
+                  example: "+79001234567"
+                password:
+                  type: string
+                  example: "123PowerW"
+      responses:
+        '200':
+          description: Успешный вход
+        '401':
+          description: Данные не верны
+
+  /auth/refresh:
+    post:
+      summary: Обновление токена
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+                  example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwidHlwZSI6InJlZnJlc2gifQ..."
+      responses:
+        '200':
+          description: Токен обновлен
+        '401':
+          description: Refresh токен недействителен
+
+  /auth/logout:
+    post:
+      summary: Выход из системы
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Выход успешен
+        '401':
+          description: Не авторизован
+
+  /auth/sessions/{session_id}:
+    delete:
+      summary: Выход из профиля
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Удален
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
